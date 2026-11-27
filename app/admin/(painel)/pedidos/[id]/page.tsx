@@ -16,13 +16,13 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <a className="mt-2 inline-block text-green-700 underline" href={`https://wa.me/55${o.customerPhone.replace(/\D/g, "")}`} target="_blank">Chamar no WhatsApp</a>
         </div>
         <div className="card text-sm">
-          <h2 className="mb-2 font-bold">Entrega</h2>
+          <h2 className="mb-2 font-bold">{o.delivery === "pickup" ? "📍 Retirada na loja" : "Entrega"}</h2>
           <p>{o.street}, {o.numberAddr} {o.complement}</p><p>{o.district}</p><p>{o.city}/{o.state} · CEP {o.zip}</p>
         </div>
       </div>
       <div className="card text-sm">
         <h2 className="mb-2 font-bold">Itens</h2>
-        {o.items.map((i) => <p key={i.id} className="flex justify-between"><span>{i.quantity}× {i.name}</span><span>{money(i.price * i.quantity)}</span></p>)}
+        {o.items.map((i) => <p key={i.id} className="flex justify-between"><span>{i.quantity}× {i.name} <b>(Tam. {i.size})</b></span><span>{money(i.price * i.quantity)}</span></p>)}
         <div className="mt-3 space-y-1 border-t pt-3">
           <p className="flex justify-between"><span>Subtotal</span><span>{money(o.subtotal)}</span></p>
           <p className="flex justify-between"><span>Frete</span><span>{money(o.shipping)}</span></p>

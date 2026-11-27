@@ -1,20 +1,21 @@
 import { db } from "@/lib/db";
 import { store } from "@/store.config";
 
-export type CartLine = { productId: string; quantity: number };
+export type CartLine = { variantId: string; quantity: number };
 
 /** Recalcula tudo no servidor (nunca confie no preço vindo do navegador). */
-export async function quote(lines: CartLine[], couponCode?: string, paymentMethod?: string) {
-  const ids = lines.map((l) => l.productId);
-  const products = await db.product.findMany({ where: { id: { in: ids }, active: true } });
+export async function quote(lines: CartLine[], couponCode?: string, paymentMethod?: string, delivery = "shipping") {
+  const variants = await db.variant.findMany({
+    where: { id: { in: lines.map((l) => l.variantId) }, product: { active: true } },
+    include: { product: true },
+  });
   const items = lines
-    .map((l) => ({ line: l, p: products.find((p) => p.id === l.productId) }))
-    .filter((x) => x.p)
-    .map(({ line, p }) => ({ product: p!, quantity: Math.max(1, Math.min(line.quantity, p!.stock)) }))
-    .filter((i) => i.quantity > 0);
+    .map((l) => ({ l, v: variants.find((v) => v.id === l.variantId) }))
+    .filter((x) => x.v && x.v.stock > 0)
+    .map(({ l, v }) => ({ variant: v!, product: v!.product, quantity: Math.max(1, Math.min(l.quantity, v!.stock)) }));
 
   const subtotal = items.reduce((s, i) => s + i.product.price * i.quantity, 0);
-  const shipping = subtotal === 0 || subtotal >= store.shipping.freeAbove ? 0 : store.shipping.flatRate;
+  const shipping = delivery === "pickup" || subtotal === 0 || subtotal >= store.shipping.freeAbove ? 0 : store.shipping.flatRate;
 
   let discount = 0;
   let coupon: { code: string } | null = null;

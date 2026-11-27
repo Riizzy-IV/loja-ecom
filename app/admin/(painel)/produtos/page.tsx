@@ -6,7 +6,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   const q = (await searchParams).q ?? "";
   const products = await db.product.findMany({
     where: q ? { OR: [{ name: { contains: q } }, { sku: { contains: q } }] } : {},
-    include: { category: true }, orderBy: { createdAt: "desc" },
+    include: { category: true, variants: { orderBy: { order: "asc" } } }, orderBy: { createdAt: "desc" },
   });
   return (
     <div>
@@ -20,7 +20,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
       <div className="card overflow-x-auto !p-0">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
-            <tr><th className="p-3"></th><th>Nome</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Status</th></tr>
+            <tr><th className="p-3"></th><th>Nome</th><th>Categoria</th><th>Preço</th><th>Estoque por tamanho</th><th>Status</th></tr>
           </thead>
           <tbody className="divide-y">
             {products.map((p) => (
@@ -29,7 +29,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                 <td><Link href={`/admin/produtos/${p.id}`} className="font-medium underline">{p.name}</Link>{p.featured && <span className="ml-2 text-xs text-amber-600">★</span>}</td>
                 <td>{p.category?.name ?? "—"}</td>
                 <td>{money(p.price)}</td>
-                <td className={p.stock <= 5 ? "font-bold text-red-600" : ""}>{p.stock}</td>
+                <td className="text-xs">{p.variants.map((v) => <span key={v.id} className={`mr-2 ${v.stock === 0 ? "text-red-600" : v.stock <= 3 ? "text-amber-600" : ""}`}>{v.size}:<b>{v.stock}</b></span>)}</td>
                 <td>{p.active ? "Ativo" : <span className="text-gray-400">Inativo</span>}</td>
               </tr>
             ))}

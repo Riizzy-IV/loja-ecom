@@ -32,13 +32,16 @@ export async function saveProduct(fd: FormData) {
   const attributes: Record<string, string> = {};
   for (const a of store.productAttributes) attributes[a] = str(fd, `attr_${a}`);
   const images = str(fd, "images").split("\n").map((s) => s.trim()).filter(Boolean);
+  // Tamanhos: campos "sizes" (lista separada por vírgula) e "stock_<tamanho>"
+  const sizes = str(fd, "sizes").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+  const variants = [...new Set(sizes)].map((size, order) => ({ size, order, stock: Math.max(0, Number(str(fd, `stock_${size}`)) || 0) }));
   const data = {
     name,
     slug: slugify(str(fd, "slug") || name),
     description: str(fd, "description"),
+    brand: str(fd, "brand") || null,
     price: toCents(fd.get("price")),
     comparePrice: str(fd, "comparePrice") ? toCents(fd.get("comparePrice")) : null,
-    stock: Number(str(fd, "stock")) || 0,
     sku: str(fd, "sku") || null,
     images: JSON.stringify(images),
     attributes: JSON.stringify(attributes),
@@ -46,8 +49,17 @@ export async function saveProduct(fd: FormData) {
     featured: fd.get("featured") === "on",
     categoryId: str(fd, "categoryId") || null,
   };
-  if (id) await db.product.update({ where: { id }, data });
-  else await db.product.create({ data });
+  await db.$transaction(async (tx) => {
+    const product = id ? await tx.product.update({ where: { id }, data }) : await tx.product.create({ data });
+    // Remove tamanhos retirados (o histórico de pedidos guarda o tamanho em texto) e faz upsert dos demais
+    await tx.variant.deleteMany({ where: { productId: product.id, size: { notIn: variants.map((v) => v.size) } } });
+    for (const v of variants)
+      await tx.variant.upsert({
+        where: { productId_size: { productId: product.id, size: v.size } },
+        update: { stock: v.stock, order: v.order },
+        create: { ...v, productId: product.id },
+      });
+  });
   revalidatePath("/", "layout");
   redirect("/admin/produtos");
 }
@@ -63,7 +75,11 @@ export async function saveCategory(fd: FormData) {
   await requireAdmin();
   const id = str(fd, "id");
   const name = str(fd, "name");
-  const data = { name, slug: slugify(str(fd, "slug") || name), order: Number(str(fd, "order")) || 0, image: str(fd, "image") || null };
+  const parentId = str(fd, "parentId") || null;
+  const data = {
+    name, slug: slugify(str(fd, "slug") || name), order: Number(str(fd, "order")) || 0, image: str(fd, "image") || null,
+    parentId: parentId === id ? null : parentId, showOnHome: !parentId,
+  };
   if (id) await db.category.update({ where: { id }, data });
   else await db.category.create({ data });
   revalidatePath("/", "layout");
@@ -83,9 +99,9 @@ export async function updateOrder(fd: FormData) {
   await db.$transaction(async (tx) => {
     // Cancelou: devolve o estoque. Reativou um cancelado: baixa de novo.
     if (status === "canceled" && current.status !== "canceled")
-      for (const i of current.items) if (i.productId) await tx.product.update({ where: { id: i.productId }, data: { stock: { increment: i.quantity } } });
+      for (const i of current.items) if (i.variantId) await tx.variant.updateMany({ where: { id: i.variantId }, data: { stock: { increment: i.quantity } } });
     if (status !== "canceled" && current.status === "canceled")
-      for (const i of current.items) if (i.productId) await tx.product.update({ where: { id: i.productId }, data: { stock: { decrement: i.quantity } } });
+      for (const i of current.items) if (i.variantId) await tx.variant.updateMany({ where: { id: i.variantId }, data: { stock: { decrement: i.quantity } } });
     await tx.order.update({ where: { id }, data: { status, trackingCode: str(fd, "trackingCode") || null, notes: str(fd, "notes") || null } });
   });
   revalidatePath("/admin", "layout");

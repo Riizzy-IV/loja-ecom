@@ -8,7 +8,7 @@ export default async function Dashboard() {
     db.order.aggregate({ where: { status: { in: ["paid", "shipped", "delivered"] }, createdAt: { gte: since } }, _sum: { total: true }, _count: true }),
     db.order.count({ where: { status: "pending" } }),
     db.product.count({ where: { active: true } }),
-    db.product.findMany({ where: { active: true, stock: { lte: 5 } }, orderBy: { stock: "asc" }, take: 8 }),
+    db.variant.findMany({ where: { product: { active: true }, stock: { lte: 2 } }, include: { product: true }, orderBy: { stock: "asc" }, take: 10 }),
     db.order.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
     db.orderItem.groupBy({ by: ["name"], _sum: { quantity: true }, orderBy: { _sum: { quantity: "desc" } }, take: 5 }),
   ]);
@@ -49,8 +49,8 @@ export default async function Dashboard() {
           <div className="card">
             <h2 className="mb-3 font-bold">Estoque baixo <span className="text-xs text-gray-400">({productCount} ativos)</span></h2>
             {lowStock.map((p) => (
-              <Link key={p.id} href={`/admin/produtos/${p.id}`} className="flex justify-between text-sm">
-                <span>{p.name}</span><b className={p.stock === 0 ? "text-red-600" : "text-amber-600"}>{p.stock}</b>
+              <Link key={p.id} href={`/admin/produtos/${p.productId}`} className="flex justify-between text-sm">
+                <span>{p.product.name} · {p.size}</span><b className={p.stock === 0 ? "text-red-600" : "text-amber-600"}>{p.stock}</b>
               </Link>
             ))}
             {!lowStock.length && <p className="text-sm text-gray-500">Tudo certo.</p>}

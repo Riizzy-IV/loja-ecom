@@ -4,8 +4,8 @@ import { ProductForm } from "@/components/product-form";
 
 export default async function EditProduct({ params }: { params: Promise<{ id: string }> }) {
   const [product, categories] = await Promise.all([
-    db.product.findUnique({ where: { id: (await params).id } }),
-    db.category.findMany({ orderBy: { order: "asc" } }),
+    db.product.findUnique({ where: { id: (await params).id }, include: { variants: { orderBy: { order: "asc" } } } }),
+    db.category.findMany({ orderBy: [{ parentId: "asc" }, { order: "asc" }], include: { parent: true } }),
   ]);
   if (!product) notFound();
   return (
