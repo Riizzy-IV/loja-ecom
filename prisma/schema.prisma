@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite" // troque para "postgresql" em produção
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  image     String?
+  order     Int       @default(0)
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id           String      @id @default(cuid())
+  name         String
+  slug         String      @unique
+  description  String      @default("")
+  price        Int         // centavos
+  comparePrice Int?        // preço "de"
+  stock        Int         @default(0)
+  sku          String?
+  images       String      @default("[]") // JSON: string[]
+  attributes   String      @default("{}") // JSON: Record<string,string>
+  active       Boolean     @default(true)
+  featured     Boolean     @default(false)
+  categoryId   String?
+  category     Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  orderItems   OrderItem[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  number        Int         @unique
+  status        String      @default("pending") // pending | paid | shipped | delivered | canceled
+  customerName  String
+  customerEmail String
+  customerPhone String
+  document      String      // CPF
+  zip           String
+  street        String
+  numberAddr    String
+  complement    String?
+  district      String
+  city          String
+  state         String
+  paymentMethod String
+  subtotal      Int
+  shipping      Int
+  discount      Int         @default(0)
+  total         Int
+  couponCode    String?
+  trackingCode  String?
+  notes         String?
+  items         OrderItem[]
+  createdAt     DateTime    @default(now())
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name      String
+  price     Int
+  quantity  Int
+}
+
+model Coupon {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  type      String    @default("percent") // percent | fixed
+  value     Int       // % ou centavos
+  minTotal  Int       @default(0)
+  active    Boolean   @default(true)
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+}
